@@ -1,0 +1,156 @@
+import { supabase } from "../config/supabase.js";
+import { ApiError } from "../utils/ApiError.js";
+
+const ORDER_DETAIL = `*,
+  order_items ( id, variant_id, quantity, unit_price,
+    product_variants ( sku, size, color, products ( id, name ) ) ),
+  payments ( id, amount, payment_method, status, created_at )`;
+
+// Which status changes an admin may make directly. "paid" and "refunded" are
+// driven by payments (set_payment_status); "cancelled" goes through cancel_order.
+const ADMIN_TRANSITIONS: Record<string, string[]> = {
+  pending: ["cancelled"],
+  paid: ["processing"],
+  processing: ["shipped"],
+  shipped: ["delivered"],
+};
+
+export class OrderService {
+  // ---------- customer ----------
+  static async create(userId: number) {
+    const { data: orderId, error } = await supabase.rpc("create_order_from_cart", {
+      p_user_id: userId,
+    });
+    if (error) throw error;
+    return OrderService.getForUser(userId, String(orderId));
+  }
+
+  static async listForUser(userId: number, limit: number, offset: number) {
+    const { data, error, count } = await supabase
+      .from("orders")
+      .select("*, order_items ( id, variant_id, quantity, unit_price )", { count: "exact" })
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (error) throw error;
+    return { items: data, total: count ?? 0 };
+  }
+
+  /** Filtering by user_id means a customer can never read someone else's order. */
+  static async getForUser(userId: number, orderId: string) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select(ORDER_DETAIL)
+      .eq("id", orderId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ApiError(404, "Order not found");
+    return data;
+  }
+
+  static async cancelForUser(userId: number, orderId: string) {
+    const { error } = await supabase.rpc("cancel_order", {
+      p_order_id: orderId,
+      p_user_id: userId,
+    });
+    if (error) throw error;
+    return OrderService.getForUser(userId, orderId);
+  }
+
+  /** The amount always comes from the order, never from the client. */
+  static async createPayment(userId: number, orderId: string, paymentMethod: string) {
+    const order = await OrderService.getForUser(userId, orderId);
+    if (order.status !== "pending") {
+      throw new ApiError(409, "Order is not awaiting payment");
+    }
+
+    const { data, error } = await supabase
+      .from("payments")
+      .insert({
+        order_id: order.id,
+        amount: order.total_amount,
+        payment_method: paymentMethod,
+        status: "pending",
+      })
+      .select()
+      .single();
+
+    if (error) {
+      if (error.code === "23505") {
+        throw new ApiError(409, "A payment is already in progress for this order");
+      }
+      throw error;
+    }
+    return data;
+  }
+
+  // ---------- admin ----------
+  static async listAll(limit: number, offset: number, status?: string) {
+    let query = supabase
+      .from("orders")
+      .select("*, users ( id, telegram_id, first_name, username )", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + limit - 1);
+    if (status) query = query.eq("status", status);
+
+    const { data, error, count } = await query;
+    if (error) throw error;
+    return { items: data, total: count ?? 0 };
+  }
+
+  static async getAny(orderId: string) {
+    const { data, error } = await supabase
+      .from("orders")
+      .select(`${ORDER_DETAIL}, users ( id, telegram_id, first_name, username )`)
+      .eq("id", orderId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data) throw new ApiError(404, "Order not found");
+    return data;
+  }
+
+  static async adminSetStatus(orderId: string, status: string) {
+    const order = await OrderService.getAny(orderId);
+
+    if (!ADMIN_TRANSITIONS[order.status]?.includes(status)) {
+      throw new ApiError(409, "That status change is not allowed");
+    }
+
+    if (status === "cancelled") {
+      const { error } = await supabase.rpc("cancel_order", { p_order_id: orderId });
+      if (error) throw error;
+    } else {
+      // Only apply if nobody changed the status in the meantime.
+      const { data, error } = await supabase
+        .from("orders")
+        .update({ status })
+        .eq("id", orderId)
+        .eq("status", order.status)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new ApiError(409, "Order was changed by someone else, try again");
+    }
+    return OrderService.getAny(orderId);
+  }
+
+  static async adminSetPaymentStatus(paymentId: string, status: string) {
+    const { data: orderRef, error: refError } = await supabase
+      .from("payments")
+      .select("order_id")
+      .eq("id", paymentId)
+      .maybeSingle();
+    if (refError) throw refError;
+    if (!orderRef) throw new ApiError(404, "Payment not found");
+
+    const { error } = await supabase.rpc("set_payment_status", {
+      p_payment_id: paymentId,
+      p_status: status,
+    });
+    if (error) throw error;
+    return OrderService.getAny(String(orderRef.order_id));
+  }
+}

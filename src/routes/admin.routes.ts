@@ -1,0 +1,31 @@
+import { Router } from "express";
+import { AdminController } from "../controllers/admin.controller.js";
+import { adminRead, adminWrite } from "../middleware/guards.js";
+import { validateBody, validateIds, validateQuery } from "../middleware/validate.js";
+import {
+  adminOrderListQuerySchema,
+  adminOrderStatusSchema,
+  adminPaymentStatusSchema,
+} from "../schemas/index.js";
+
+// Mounted at /api/admin. Requires the x-api-key header.
+const router = Router();
+
+router.get("/orders", ...adminRead, validateQuery(adminOrderListQuerySchema), AdminController.listOrders);
+router.get("/orders/:id", ...adminRead, validateIds("id"), AdminController.getOrder);
+router.patch(
+  "/orders/:id/status",
+  ...adminWrite,
+  validateIds("id"),
+  validateBody(adminOrderStatusSchema),
+  AdminController.setOrderStatus,
+);
+router.patch(
+  "/payments/:id/status",
+  ...adminWrite,
+  validateIds("id"),
+  validateBody(adminPaymentStatusSchema),
+  AdminController.setPaymentStatus,
+);
+
+export default router;
