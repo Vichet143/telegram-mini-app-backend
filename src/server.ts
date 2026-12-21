@@ -7,7 +7,9 @@ import helmet from "helmet";
 import adminRoutes from "./routes/admin.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
+import telegramRoutes from "./routes/telegram.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
+import { setupTelegramBot } from "./services/telegramSetup.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { burstLimiter } from "./middleware/rateLimit.js";
 
@@ -46,6 +48,10 @@ app.get("/health", (_req, res) => {
   res.json({ status: "ok" });
 });
 
+// Bot webhook (called by Telegram, authenticated by a secret header). Must come
+// before the per-IP limiter because every update arrives from Telegram's servers.
+app.use("/api/telegram", telegramRoutes);
+
 // Rate limit before body parsing so floods are rejected cheaply.
 app.use(burstLimiter);
 
@@ -66,4 +72,5 @@ app.use(errorHandler);
 const port = Number(process.env.PORT) || 5000;
 app.listen(port, () => {
   console.log(`Server running on port ${port}`);
+  void setupTelegramBot();
 });
