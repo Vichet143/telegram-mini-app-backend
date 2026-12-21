@@ -1,4 +1,4 @@
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 
 const num = (value: string | undefined, fallback: number) => {
   const n = Number(value);

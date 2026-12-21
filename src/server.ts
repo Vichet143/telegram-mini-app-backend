@@ -1,5 +1,5 @@
 import dotenv from "dotenv";
-dotenv.config();
+dotenv.config({ quiet: true });
 
 import express from "express";
 import cors from "cors";
@@ -34,6 +34,8 @@ app.use(
     origin: allowedOrigins.length > 0 ? allowedOrigins : false,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE"],
     allowedHeaders: ["Content-Type", "Authorization", "x-api-key"],
+    // Lets the browser read these (the frontend waits Retry-After seconds after a 429).
+    exposedHeaders: ["Retry-After", "RateLimit", "RateLimit-Policy"],
     maxAge: 600,
   }),
 );
