@@ -45,7 +45,7 @@ export async function setupTelegramBot() {
   await call("setWebhook", {
     url: `${publicUrl}/api/telegram/webhook`,
     secret_token: secret,
-    allowed_updates: ["message"],
+    allowed_updates: ["message", "callback_query"], // callback_query = order buttons
     drop_pending_updates: false,
   });
   await call("setChatMenuButton", {

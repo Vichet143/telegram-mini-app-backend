@@ -3,7 +3,7 @@ import { isAdminTelegramId } from "../middleware/adminAuth.js";
 import { currentUser } from "../middleware/telegramAuth.js";
 import { CartService } from "../services/cart.service.js";
 import { OrderService } from "../services/order.service.js";
-import { notifyNewOrder } from "../services/orderNotify.js";
+import { notifyNewOrder, notifyPaymentRequest } from "../services/orderNotify.js";
 import { findOrCreateUser } from "../services/user.service.js";
 
 export class CustomerController {
@@ -61,11 +61,15 @@ export class CustomerController {
   }
 
   static async createPayment(req: Request, res: Response) {
+    const user = currentUser(res);
     const payment = await OrderService.createPayment(
-      currentUser(res).id,
+      user.id,
       String(req.params.id),
       req.body.payment_method,
     );
     res.status(201).json({ success: true, data: payment });
+    notifyPaymentRequest(String(req.params.id), payment, user).catch((e) =>
+      console.error("Payment notification failed:", e instanceof Error ? e.message : e),
+    );
   }
 }

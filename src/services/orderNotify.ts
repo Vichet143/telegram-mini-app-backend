@@ -1,9 +1,12 @@
 /**
- * Tells the shop owner about a new order through the bot.
+ * Tells the shop owner about orders through the bot.
  *   ORDER_NOTIFY_CHAT_ID set  -> posts there (a channel or group; the bot must be allowed to post)
  *   not set                   -> private message to everyone in ADMIN_TELEGRAM_IDS
  * A failed notification is logged and never affects the order.
  */
+import { orderKeyboard } from "./orderButtons.js";
+import { botApi } from "./telegramApi.js";
+
 interface NewOrder {
   id: number | string;
   total_amount: number | string;
@@ -25,6 +28,8 @@ const list = (value: string | undefined) =>
     .map((v) => v.trim())
     .filter(Boolean);
 
+const who = (c: Customer) => (c.username ? `${c.first_name} (@${c.username})` : c.first_name);
+
 const money = (value: number | string) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: process.env.CURRENCY || "USD" }).format(Number(value));
 
@@ -37,36 +42,30 @@ export function orderMessage(order: NewOrder, customer: Customer) {
   });
   if (items.length > lines.length) lines.push(`…and ${items.length - lines.length} more`);
 
-  const who = customer.username ? `${customer.first_name} (@${customer.username})` : customer.first_name;
-  return [`🛍️ New order #${order.id}`, `👤 ${who}`, "", ...lines, "", `💰 Total: ${money(order.total_amount)}`].join("\n");
+  return [`🛍️ New order #${order.id}`, `👤 ${who(customer)}`, "", ...lines, "", `💰 Total: ${money(order.total_amount)}`].join("\n");
 }
 
-export async function notifyNewOrder(order: NewOrder, customer: Customer) {
-  const token = process.env.TELEGRAM_BOT_TOKEN;
+/** Sends an order message, with its Accept / Cancel buttons, to the shop. */
+async function sendToShop(orderId: number | string, text: string) {
   const channels = list(process.env.ORDER_NOTIFY_CHAT_ID);
   const chats = channels.length > 0 ? channels : list(process.env.ADMIN_TELEGRAM_IDS);
-  if (!token || chats.length === 0) return;
+  await Promise.all(chats.map((chat_id) => botApi("sendMessage", { chat_id, text, reply_markup: orderKeyboard(orderId) })));
+}
 
-  const base = process.env.TELEGRAM_API_BASE ?? "https://api.telegram.org";
-  const text = orderMessage(order, customer);
+export const notifyNewOrder = (order: NewOrder, customer: Customer) => sendToShop(order.id, orderMessage(order, customer));
 
-  await Promise.all(
-    chats.map(async (chat_id) => {
-      try {
-        const res = await fetch(`${base}/bot${token}/sendMessage`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chat_id, text }),
-          signal: AbortSignal.timeout(10_000),
-        });
-        // Never log the request URL: it contains the bot token.
-        if (!res.ok) {
-          const reason = ((await res.json().catch(() => null)) as { description?: string } | null)?.description;
-          console.error(`Order notification to ${chat_id} failed (${res.status}): ${reason ?? "unknown reason"}`);
-        }
-      } catch (e) {
-        console.error(`Order notification to ${chat_id} failed:`, e instanceof Error ? e.message : e);
-      }
-    }),
-  );
+/** The customer chose how to pay, so the order can now be accepted. */
+export function notifyPaymentRequest(
+  orderId: number | string,
+  payment: { amount: number | string; payment_method: string },
+  customer: Customer,
+) {
+  const method = payment.payment_method.replace(/[_-]+/g, " ");
+  const text = [
+    `💳 Order #${orderId} is ready to accept`,
+    `👤 ${who(customer)}`,
+    `Pays by: ${method.charAt(0).toUpperCase()}${method.slice(1)}`,
+    `💰 Total: ${money(payment.amount)}`,
+  ].join("\n");
+  return sendToShop(orderId, text);
 }

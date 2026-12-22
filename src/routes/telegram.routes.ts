@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import express, { Router, type Request, type Response } from "express";
 import { z } from "zod";
+import { handleOrderButton } from "../services/orderButtons.js";
 
 // Receives messages sent to the bot (Telegram "webhook") and answers with a
 // button that opens the mini app.
@@ -18,6 +19,16 @@ const updateSchema = z.object({
     .object({
       chat: z.object({ id: z.number(), type: z.string() }),
       text: z.string().optional(),
+    })
+    .optional(),
+  callback_query: z
+    .object({
+      id: z.string(),
+      from: z.object({ id: z.number(), first_name: z.string() }),
+      data: z.string().optional(),
+      message: z
+        .object({ message_id: z.number(), chat: z.object({ id: z.number() }), text: z.string().optional() })
+        .optional(),
     })
     .optional(),
 });
@@ -72,6 +83,10 @@ router.post(
 
     const update = updateSchema.safeParse(req.body);
     const message = update.success ? update.data.message : undefined;
+    const press = update.success ? update.data.callback_query : undefined;
+    if (press) {
+      handleOrderButton(press).catch((e) => console.error("Order button failed:", e instanceof Error ? e.message : e));
+    }
     // Only private chats (one person talking to the bot), never groups.
     if (message && message.chat.type === "private") {
       sendWelcome(message.chat.id).catch((e) =>
