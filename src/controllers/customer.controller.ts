@@ -3,6 +3,7 @@ import { isAdminTelegramId } from "../middleware/adminAuth.js";
 import { currentUser } from "../middleware/telegramAuth.js";
 import { CartService } from "../services/cart.service.js";
 import { OrderService } from "../services/order.service.js";
+import { notifyNewOrder } from "../services/orderNotify.js";
 import { findOrCreateUser } from "../services/user.service.js";
 
 export class CustomerController {
@@ -36,8 +37,11 @@ export class CustomerController {
 
   // ---------- orders ----------
   static async createOrder(_req: Request, res: Response) {
-    const order = await OrderService.create(currentUser(res).id);
+    const user = currentUser(res);
+    const order = await OrderService.create(user.id);
     res.status(201).json({ success: true, data: order });
+    // After the response, so the customer never waits for Telegram.
+    notifyNewOrder(order, user).catch((e) => console.error("Order notification failed:", e instanceof Error ? e.message : e));
   }
 
   static async listOrders(_req: Request, res: Response) {

@@ -13,6 +13,8 @@ export type TelegramUser = z.infer<typeof telegramUserSchema>;
 export interface AuthUser {
   id: number; // users.id (our database id)
   telegram_id: number;
+  first_name: string;
+  username: string | null;
 }
 
 /**
@@ -80,7 +82,12 @@ export async function requireTelegramUser(req: Request, res: Response, next: Nex
   }
 
   const user = await findOrCreateUser(tgUser);
-  res.locals.user = { id: user.id, telegram_id: user.telegram_id } satisfies AuthUser;
+  res.locals.user = {
+    id: user.id,
+    telegram_id: user.telegram_id,
+    first_name: user.first_name,
+    username: user.username,
+  } satisfies AuthUser;
   next();
 }
 
