@@ -13,6 +13,7 @@ const ADMIN_TRANSITIONS: Record<string, string[]> = {
   paid: ["processing"],
   processing: ["shipped"],
   shipped: ["delivered"],
+  delivered: ["completed"],
 };
 
 export class OrderService {
@@ -84,6 +85,34 @@ export class OrderService {
       throw error;
     }
     return data;
+  }
+
+  /** The customer has the parcel: the order is delivered and complete. */
+  static async confirmReceived(userId: number, orderId: string) {
+    const order = await OrderService.getForUser(userId, orderId);
+    if (order.status === "completed") return order;
+    if (order.status !== "shipped" && order.status !== "delivered") {
+      throw new ApiError(409, "This order has not been shipped yet");
+    }
+
+    // One step at a time, so both times are recorded.
+    let current: string = order.status;
+    for (const next of current === "shipped" ? ["delivered", "completed"] : ["completed"]) {
+      const { data, error } = await supabase
+        .from("orders")
+        .update({ status: next })
+        .eq("id", orderId)
+        .eq("user_id", userId)
+        .eq("status", current)
+        .select("id")
+        .maybeSingle();
+      // "completed" is only allowed after migration 006.
+      if (error?.code === "23514") throw new ApiError(503, "Order completion is not set up in the database yet (run migration 006).");
+      if (error) throw error;
+      if (!data) throw new ApiError(409, "Order was changed, please refresh");
+      current = next;
+    }
+    return OrderService.getForUser(userId, orderId);
   }
 
   // ---------- admin ----------

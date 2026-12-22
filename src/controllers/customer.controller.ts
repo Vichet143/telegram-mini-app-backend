@@ -3,7 +3,7 @@ import { isAdminTelegramId } from "../middleware/adminAuth.js";
 import { currentUser } from "../middleware/telegramAuth.js";
 import { CartService } from "../services/cart.service.js";
 import { OrderService } from "../services/order.service.js";
-import { notifyOrder } from "../services/orderNotify.js";
+import { notifyOrder, notifyReceived } from "../services/orderNotify.js";
 import { findOrCreateUser } from "../services/user.service.js";
 
 export class CustomerController {
@@ -55,6 +55,13 @@ export class CustomerController {
   static async cancelOrder(req: Request, res: Response) {
     const order = await OrderService.cancelForUser(currentUser(res).id, String(req.params.id));
     res.json({ success: true, data: order });
+  }
+
+  static async confirmReceived(req: Request, res: Response) {
+    const user = currentUser(res);
+    const order = await OrderService.confirmReceived(user.id, String(req.params.id));
+    res.json({ success: true, data: order });
+    void notifyReceived(String(req.params.id), user);
   }
 
   static async createPayment(req: Request, res: Response) {

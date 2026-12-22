@@ -156,13 +156,13 @@ export const createPaymentSchema = z
 
 export const adminOrderListQuerySchema = paginationSchema.extend({
   status: z
-    .enum(["pending", "paid", "processing", "shipped", "delivered", "cancelled", "refunded"])
+    .enum(["pending", "paid", "processing", "shipped", "delivered", "completed", "cancelled", "refunded"])
     .optional(),
 });
 
 // "paid" and "refunded" are set through payments so money and order never disagree.
 export const adminOrderStatusSchema = z
-  .object({ status: z.enum(["processing", "shipped", "delivered", "cancelled"]) })
+  .object({ status: z.enum(["processing", "shipped", "delivered", "completed", "cancelled"]) })
   .strict();
 
 export const adminDeliverySchema = z

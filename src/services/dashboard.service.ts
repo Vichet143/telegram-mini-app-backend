@@ -2,7 +2,7 @@ import { supabase } from "../config/supabase.js";
 import { OrderService } from "./order.service.js";
 
 // Orders whose money has been received.
-const SOLD = ["paid", "processing", "shipped", "delivered"];
+const SOLD = ["paid", "processing", "shipped", "delivered", "completed"];
 export const LOW_STOCK = 3;
 const PAGE = 1000; // Supabase returns at most 1000 rows per request
 

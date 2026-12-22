@@ -51,10 +51,18 @@ export function orderMessage(order: NewOrder, paymentMethod: string, customer: C
   return [`🛍️ New order #${order.id}`, `👤 ${who(customer)}`, "", ...lines, "", `💳 ${METHODS[paymentMethod] ?? paymentMethod}`, `💰 Total: ${money(order.total_amount)}`].join("\n");
 }
 
+const shopChats = () => {
+  const channels = list(process.env.ORDER_NOTIFY_CHAT_ID);
+  return channels.length > 0 ? channels : list(process.env.ADMIN_TELEGRAM_IDS);
+};
+
+export async function notifyReceived(orderId: number | string, customer: Customer) {
+  const text = `🎉 Order #${orderId} is complete\n👤 ${who(customer)} received it.`;
+  await Promise.all(shopChats().map((chat_id) => botApi("sendMessage", { chat_id, text })));
+}
+
 /** Sends the order, with its Accept / Cancel buttons, to the shop. */
 export async function notifyOrder(order: NewOrder, paymentMethod: string, customer: Customer) {
-  const channels = list(process.env.ORDER_NOTIFY_CHAT_ID);
-  const chats = channels.length > 0 ? channels : list(process.env.ADMIN_TELEGRAM_IDS);
   const text = orderMessage(order, paymentMethod, customer);
-  await Promise.all(chats.map((chat_id) => botApi("sendMessage", { chat_id, text, reply_markup: orderKeyboard(order.id) })));
+  await Promise.all(shopChats().map((chat_id) => botApi("sendMessage", { chat_id, text, reply_markup: orderKeyboard(order.id) })));
 }

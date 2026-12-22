@@ -20,6 +20,7 @@ router.delete("/cart", ...customerWrite, CustomerController.clearCart);
 router.post("/orders", ...customerWrite, CustomerController.createOrder);
 router.get("/orders", ...customerRead, validateQuery(paginationSchema), CustomerController.listOrders);
 router.get("/orders/:id", ...customerRead, validateIds("id"), CustomerController.getOrder);
+router.post("/orders/:id/received", ...customerWrite, validateIds("id"), CustomerController.confirmReceived);
 router.post("/orders/:id/cancel", ...customerWrite, validateIds("id"), CustomerController.cancelOrder);
 router.post(
   "/orders/:id/payments",
