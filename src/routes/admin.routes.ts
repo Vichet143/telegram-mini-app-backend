@@ -8,9 +8,10 @@ import {
   adminPaymentStatusSchema,
 } from "../schemas/index.js";
 
-// Mounted at /api/admin. Requires the x-api-key header.
+// Mounted at /api/admin. Requires the x-api-key header or a Telegram admin login.
 const router = Router();
 
+router.get("/dashboard", ...adminRead, AdminController.dashboard);
 router.get("/orders", ...adminRead, validateQuery(adminOrderListQuerySchema), AdminController.listOrders);
 router.get("/orders/:id", ...adminRead, validateIds("id"), AdminController.getOrder);
 router.patch(

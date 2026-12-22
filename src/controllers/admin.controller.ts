@@ -1,7 +1,12 @@
 import type { Request, Response } from "express";
+import { DashboardService } from "../services/dashboard.service.js";
 import { OrderService } from "../services/order.service.js";
 
 export class AdminController {
+  static async dashboard(_req: Request, res: Response) {
+    res.json({ success: true, data: await DashboardService.get() });
+  }
+
   static async listOrders(_req: Request, res: Response) {
     const { limit, offset, status } = res.locals.query;
     const { items, total } = await OrderService.listAll(limit, offset, status);
