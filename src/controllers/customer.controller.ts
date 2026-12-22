@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { isAdminTelegramId } from "../middleware/adminAuth.js";
 import { currentUser } from "../middleware/telegramAuth.js";
 import { CartService } from "../services/cart.service.js";
 import { OrderService } from "../services/order.service.js";
@@ -8,7 +9,8 @@ export class CustomerController {
   // ---------- profile ----------
   static async me(_req: Request, res: Response) {
     // requireTelegramUser already created/updated the user row.
-    res.json({ success: true, data: currentUser(res) });
+    const user = currentUser(res);
+    res.json({ success: true, data: { ...user, is_admin: isAdminTelegramId(user.telegram_id) } });
   }
 
   // ---------- cart ----------
