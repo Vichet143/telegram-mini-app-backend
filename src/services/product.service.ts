@@ -96,6 +96,17 @@ export class ProductService {
     return data;
   }
 
+  /** Removes one size/color (and it from carts). Ordered ones are kept. */
+  static async deleteVariant(id: string) {
+    const { data, error } = await supabase.from("product_variants").delete().eq("id", id).select("id").maybeSingle();
+    // 23001 = restrict, 23503 = foreign key: order history points at this row.
+    if (error && (error.code === "23503" || error.code === "23001")) {
+      throw new ApiError(409, "This size and color is in past orders, so it can't be deleted. Set its stock to 0 instead.");
+    }
+    if (error) throw error;
+    if (!data) throw new ApiError(404, "Variant not found");
+  }
+
   // ---------- images ----------
   static async createImage(productId: string, input: { image_url: string; is_primary: boolean }) {
     const { data, error } = await supabase

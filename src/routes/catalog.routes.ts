@@ -45,6 +45,8 @@ router.patch(
   ProductController.updateVariant,
 );
 
+router.delete("/variants/:id", ...adminWrite, validateIds("id"), ProductController.deleteVariant);
+
 // ----- images -----
 router.post(
   "/products/:id/images",

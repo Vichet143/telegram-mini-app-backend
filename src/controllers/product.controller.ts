@@ -42,6 +42,11 @@ export class ProductController {
     res.json({ success: true, data });
   }
 
+  static async deleteVariant(req: Request, res: Response) {
+    await ProductService.deleteVariant(String(req.params.id));
+    res.status(204).end();
+  }
+
   static async createImage(req: Request, res: Response) {
     const data = await ProductService.createImage(String(req.params.id), req.body);
     res.status(201).json({ success: true, data });
