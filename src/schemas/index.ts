@@ -132,6 +132,27 @@ export const createImageSchema = z
   })
   .strict();
 
+// ---------- banners ----------
+export const createBannerSchema = z
+  .object({
+    image_url: imageUrl,
+    title: z.string().trim().max(60, "title must be at most 60 characters").default(""),
+    subtitle: z.string().trim().max(120, "text must be at most 120 characters").default(""),
+  })
+  .strict();
+
+export const updateBannerSchema = nonEmpty(
+  z
+    .object({
+      image_url: imageUrl,
+      title: z.string().trim().max(60, "title must be at most 60 characters"),
+      subtitle: z.string().trim().max(120, "text must be at most 120 characters"),
+    })
+    .partial()
+    .strict(),
+  "Provide at least one field to update",
+);
+
 // ---------- cart ----------
 export const cartItemSchema = z
   .object({

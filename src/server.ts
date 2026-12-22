@@ -5,6 +5,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import adminRoutes from "./routes/admin.routes.js";
+import bannerRoutes from "./routes/banner.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import telegramRoutes from "./routes/telegram.routes.js";
@@ -61,6 +62,7 @@ app.use(express.json({ limit: "10kb" }));
 app.use("/api/categories", categoryRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/uploads", uploadRoutes);
+app.use("/api/banners", bannerRoutes);
 app.use("/api", catalogRoutes);
 app.use("/api", customerRoutes);
 
