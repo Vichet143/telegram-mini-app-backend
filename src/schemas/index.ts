@@ -165,6 +165,20 @@ export const adminOrderStatusSchema = z
   .object({ status: z.enum(["processing", "shipped", "delivered", "cancelled"]) })
   .strict();
 
+export const adminDeliverySchema = z
+  .object({
+    company: text("company", 50),
+    tracking_code: z.string().trim().max(100, "tracking_code is too long").default(""),
+    tracking_url: z
+      .string()
+      .trim()
+      .max(2048, "The tracking link is too long")
+      .refine((v) => v === "" || /^https:\/\/\S+$/i.test(v), "The tracking link must start with https://")
+      .default(""),
+  })
+  .strict()
+  .refine((v) => v.tracking_code || v.tracking_url, { message: "Add a tracking link or code" });
+
 export const adminPaymentStatusSchema = z
   .object({ status: z.enum(["completed", "failed", "refunded"]) })
   .strict();

@@ -133,6 +133,33 @@ export class OrderService {
     return OrderService.adminSetPaymentStatus(String(paymentId), "completed");
   }
 
+  /** Saves who is delivering the order and marks it shipped. Also used to correct the details. */
+  static async adminSetDelivery(orderId: string, input: { company: string; tracking_code: string; tracking_url: string }) {
+    const order = await OrderService.getAny(orderId);
+    if (!["paid", "processing", "shipped"].includes(order.status)) {
+      throw new ApiError(409, "Only accepted orders can be sent with a courier");
+    }
+    const { data, error } = await supabase
+      .from("orders")
+      .update({
+        status: "shipped",
+        delivery_company: input.company,
+        tracking_code: input.tracking_code || null,
+        tracking_url: input.tracking_url || null,
+      })
+      .eq("id", orderId)
+      .eq("status", order.status)
+      .select("id")
+      .maybeSingle();
+    // The delivery columns come from migration 005.
+    if (error && (error.code === "PGRST204" || error.code === "42703")) {
+      throw new ApiError(503, "Delivery tracking is not set up in the database yet (run migration 005).");
+    }
+    if (error) throw error;
+    if (!data) throw new ApiError(409, "Order was changed by someone else, try again");
+    return OrderService.getAny(orderId);
+  }
+
   static async adminSetStatus(orderId: string, status: string) {
     const order = await OrderService.getAny(orderId);
 
