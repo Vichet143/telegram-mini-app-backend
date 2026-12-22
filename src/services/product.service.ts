@@ -57,6 +57,22 @@ export class ProductService {
     return data;
   }
 
+  /** Removes a product with its variants, photos and cart entries. Ordered products are kept. */
+  static async delete(id: string) {
+    // Read the photo links first: the rows disappear together with the product.
+    const images = await supabase.from("product_images").select("image_url").eq("product_id", id);
+    if (images.error) throw images.error;
+
+    const { data, error } = await supabase.from("products").delete().eq("id", id).select("id").maybeSingle();
+    // Order history points at the variants (23001 = restrict, 23503 = foreign key).
+    if (error && (error.code === "23503" || error.code === "23001")) {
+      throw new ApiError(409, "This product is in past orders, so it can't be deleted. Turn off \"Visible in shop\" to hide it.");
+    }
+    if (error) throw error;
+    if (!data) throw new ApiError(404, "Product not found");
+    await Promise.all(images.data.map((i) => UploadService.removeByUrl(i.image_url)));
+  }
+
   // ---------- variants ----------
   static async createVariant(productId: string, input: Record<string, unknown>) {
     const { data, error } = await supabase

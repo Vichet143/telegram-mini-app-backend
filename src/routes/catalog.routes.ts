@@ -27,6 +27,8 @@ router.patch(
   ProductController.update,
 );
 
+router.delete("/products/:id", ...adminWrite, validateIds("id"), ProductController.delete);
+
 // ----- variants -----
 router.post(
   "/products/:id/variants",

@@ -21,6 +21,11 @@ export class CategoryController {
     res.json({ success: true, data: category });
   }
 
+  static async delete(req: Request, res: Response) {
+    await CategoryService.delete(String(req.params.id));
+    res.status(204).end();
+  }
+
   static async updateById(req: Request, res: Response) {
     const category = await CategoryService.updateById(String(req.params.id), req.body);
     if (!category) throw new ApiError(404, "Category not found");

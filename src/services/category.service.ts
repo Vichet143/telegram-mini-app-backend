@@ -1,5 +1,7 @@
 import { supabase } from "../config/supabase.js";
 import { Category, CategoryDTO } from "../types/categories.types.js";
+import { ApiError } from "../utils/ApiError.js";
+import { UploadService } from "./upload.service.js";
 
 export class CategoryService {
   static async create(category: CategoryDTO): Promise<Category> {
@@ -41,6 +43,23 @@ export class CategoryService {
     }
 
     return data as Category | null;
+  }
+
+  /** Only empty categories can be removed; the database refuses otherwise. */
+  static async delete(id: string) {
+    const { data, error } = await supabase
+      .from("categories")
+      .delete()
+      .eq("id", id)
+      .select("image_url")
+      .maybeSingle();
+
+    if (error && (error.code === "23503" || error.code === "23001")) {
+      throw new ApiError(409, "This category still has products. Delete them or move them to another category first.");
+    }
+    if (error) throw error;
+    if (!data) throw new ApiError(404, "Category not found");
+    await UploadService.removeByUrl(data.image_url);
   }
 
   static async updateById(

@@ -20,4 +20,6 @@ router.patch(
   CategoryController.updateById,
 );
 
+router.delete("/:id", ...adminWrite, validateIds("id"), CategoryController.delete);
+
 export default router;
