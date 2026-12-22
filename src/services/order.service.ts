@@ -112,6 +112,27 @@ export class OrderService {
     return data;
   }
 
+  /**
+   * The shop accepts a pending order, which marks it paid. Uses the customer's
+   * waiting payment, or records one when they have not chosen a method.
+   */
+  static async adminAccept(orderId: string) {
+    const order = await OrderService.getAny(orderId);
+    if (order.status !== "pending") throw new ApiError(409, `Order is already ${order.status}`);
+
+    let paymentId = (order.payments as { id: number; status: string }[]).find((p) => p.status === "pending")?.id;
+    if (!paymentId) {
+      const { data, error } = await supabase
+        .from("payments")
+        .insert({ order_id: order.id, amount: order.total_amount, payment_method: "confirmed_by_shop", status: "pending" })
+        .select("id")
+        .single();
+      if (error) throw error;
+      paymentId = data.id as number;
+    }
+    return OrderService.adminSetPaymentStatus(String(paymentId), "completed");
+  }
+
   static async adminSetStatus(orderId: string, status: string) {
     const order = await OrderService.getAny(orderId);
 

@@ -14,6 +14,7 @@ const router = Router();
 router.get("/dashboard", ...adminRead, AdminController.dashboard);
 router.get("/orders", ...adminRead, validateQuery(adminOrderListQuerySchema), AdminController.listOrders);
 router.get("/orders/:id", ...adminRead, validateIds("id"), AdminController.getOrder);
+router.post("/orders/:id/accept", ...adminWrite, validateIds("id"), AdminController.acceptOrder);
 router.patch(
   "/orders/:id/status",
   ...adminWrite,

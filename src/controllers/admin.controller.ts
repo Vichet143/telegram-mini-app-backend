@@ -17,6 +17,10 @@ export class AdminController {
     res.json({ success: true, data: await OrderService.getAny(String(req.params.id)) });
   }
 
+  static async acceptOrder(req: Request, res: Response) {
+    res.json({ success: true, data: await OrderService.adminAccept(String(req.params.id)) });
+  }
+
   static async setOrderStatus(req: Request, res: Response) {
     const order = await OrderService.adminSetStatus(String(req.params.id), req.body.status);
     res.json({ success: true, data: order });

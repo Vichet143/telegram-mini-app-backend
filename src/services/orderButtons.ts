@@ -66,11 +66,7 @@ export async function handleOrderButton(press: ButtonPress) {
       return reply();
     }
 
-    const waiting = (order.payments as { id: number; status: string }[]).find((p) => p.status === "pending");
-    if (!waiting) {
-      return reply("The customer needs to choose how to pay again. You'll get a new message when they do.");
-    }
-    await OrderService.adminSetPaymentStatus(String(waiting.id), "completed");
+    await OrderService.adminAccept(id);
     await finish(`✅ Accepted by ${press.from.first_name}`);
     return reply();
   } catch (e) {
