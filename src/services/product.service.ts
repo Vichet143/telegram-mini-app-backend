@@ -1,5 +1,6 @@
 import { supabase } from "../config/supabase.js";
 import { ApiError } from "../utils/ApiError.js";
+import { UploadService } from "./upload.service.js";
 
 export interface ListOptions {
   limit: number;
@@ -105,9 +106,10 @@ export class ProductService {
       .from("product_images")
       .delete()
       .eq("id", id)
-      .select("id")
+      .select("image_url")
       .maybeSingle();
     if (error) throw error;
     if (!data) throw new ApiError(404, "Image not found");
+    await UploadService.removeByUrl(data.image_url);
   }
 }

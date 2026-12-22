@@ -8,6 +8,7 @@ import adminRoutes from "./routes/admin.routes.js";
 import catalogRoutes from "./routes/catalog.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import telegramRoutes from "./routes/telegram.routes.js";
+import uploadRoutes from "./routes/upload.routes.js";
 import customerRoutes from "./routes/customer.routes.js";
 import { setupTelegramBot } from "./services/telegramSetup.js";
 import { errorHandler } from "./middleware/errorHandler.js";
@@ -59,6 +60,7 @@ app.use(express.json({ limit: "10kb" }));
 
 app.use("/api/categories", categoryRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/uploads", uploadRoutes);
 app.use("/api", catalogRoutes);
 app.use("/api", customerRoutes);
 
