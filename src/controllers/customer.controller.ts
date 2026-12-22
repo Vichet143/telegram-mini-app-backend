@@ -3,7 +3,7 @@ import { isAdminTelegramId } from "../middleware/adminAuth.js";
 import { currentUser } from "../middleware/telegramAuth.js";
 import { CartService } from "../services/cart.service.js";
 import { OrderService } from "../services/order.service.js";
-import { notifyNewOrder, notifyPaymentRequest } from "../services/orderNotify.js";
+import { notifyOrder } from "../services/orderNotify.js";
 import { findOrCreateUser } from "../services/user.service.js";
 
 export class CustomerController {
@@ -37,11 +37,8 @@ export class CustomerController {
 
   // ---------- orders ----------
   static async createOrder(_req: Request, res: Response) {
-    const user = currentUser(res);
-    const order = await OrderService.create(user.id);
+    const order = await OrderService.create(currentUser(res).id);
     res.status(201).json({ success: true, data: order });
-    // After the response, so the customer never waits for Telegram.
-    notifyNewOrder(order, user).catch((e) => console.error("Order notification failed:", e instanceof Error ? e.message : e));
   }
 
   static async listOrders(_req: Request, res: Response) {
@@ -68,8 +65,9 @@ export class CustomerController {
       req.body.payment_method,
     );
     res.status(201).json({ success: true, data: payment });
-    notifyPaymentRequest(String(req.params.id), payment, user).catch((e) =>
-      console.error("Payment notification failed:", e instanceof Error ? e.message : e),
-    );
+    // The shop hears about the order now. After the response, so the customer never waits.
+    OrderService.getForUser(user.id, String(req.params.id))
+      .then((order) => notifyOrder(order, payment.payment_method, user))
+      .catch((e) => console.error("Order notification failed:", e instanceof Error ? e.message : e));
   }
 }
